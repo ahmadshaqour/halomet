@@ -1,0 +1,140 @@
+from flask import Flask, render_template_string, request, redirect, url_for, session
+import json
+import os
+from werkzeug.utils import secure_filename
+
+app = Flask(__name__)
+app.secret_key = "halomet_furniture_secret_key_2026"
+UPLOAD_FOLDER = "static/images"
+ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
+app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
+
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+DATA_FILE = "data.json"
+
+ADMIN_USER = "مدير"
+ADMIN_PASS = "123456"
+
+def load_data():
+    if not os.path.exists(DATA_FILE):
+        return {
+            "categories": [
+                {"id": 1, "name": "חדרי שינה", "count": 1},
+                {"id": 2, "name": "מיטות", "count": 1},
+                {"id": 3, "name": "ספות", "count": 2},
+                {"id": 4, "name": "חדרי ילדים", "count": 1},
+                {"id": 5, "name": "חדרי נוער", "count": 1},
+                {"id": 6, "name": "ארונות", "count": 1},
+                {"id": 7, "name": "שולחנות", "count": 1},
+                {"id": 8, "name": "מבצעים", "count": 0},
+                {"id": 9, "name": "דגמי 2026", "count": 0}
+            ],
+            "products": [
+                {"id": 1, "name": "חדר שינה קלאסי", "price": 7200, "old_price": 0, "category": 1, "image": "", "featured": True},
+                {"id": 2, "name": "פינתיית פינה יוקרתית", "price": 5500, "old_price": 6800, "category": 3, "image": "", "featured": True}
+            ]
+        }
+    with open(DATA_FILE, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+def save_data(data):
+    with open(DATA_FILE, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+def allowed_file(filename):
+    return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+
+@app.route("/")
+def home():
+    data = load_data()
+    return render_template_string(open("index.html", encoding="utf-8").read(), data=data)
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        if request.form["username"] == ADMIN_USER and request.form["password"] == ADMIN_PASS:
+            session["logged_in"] = True
+            return redirect(url_for("dashboard"))
+        return "<h3 style='text-align:center; color:red; margin-top:50px;'>بيانات الدخول خاطئة! <a href='/login'>العودة</a></h3>"
+    return render_template_string("""
+    <!DOCTYPE html>
+    <html dir="rtl" lang="ar">
+    <head>
+        <meta charset="UTF-8">
+        <title>تسجيل الدخول</title>
+        <style>
+            body { font-family:Arial; max-width:400px; margin:80px auto; padding:20px; }
+            h2 { text-align:center; margin-bottom:20px; }
+            .form-group { margin:15px 0; }
+            label { display:block; margin-bottom:5px; }
+            input { width:100%; padding:10px; border:1px solid #ddd; border-radius:4px; }
+            button { width:100%; padding:10px; background:#2563eb; color:white; border:none; border-radius:4px; font-size:16px; margin-top:10px; }
+        </style>
+    </head>
+    <body>
+        <h2>لوحة التحكم - تسجيل الدخول</h2>
+        <form method="post">
+            <div class="form-group">
+                <label>اسم المستخدم</label>
+                <input type="text" name="username" required>
+            </div>
+            <div class="form-group">
+                <label>كلمة المرور</label>
+                <input type="password" name="password" required>
+            </div>
+            <button type="submit">دخول</button>
+        </form>
+    </body>
+    </html>
+    """)
+
+@app.route("/dashboard")
+def dashboard():
+    if not session.get("logged_in"):
+        return redirect(url_for("login"))
+    data = load_data()
+    return render_template_string(open("dashboard.html", encoding="utf-8").read(), data=data)
+
+@app.route("/add_product", methods=["POST"])
+def add_product():
+    if not session.get("logged_in"):
+        return redirect(url_for("login"))
+    data = load_data()
+    new_id = max([p["id"] for p in data["products"]], default=0) + 1
+    
+    image_path = ""
+    if "image" in request.files:
+        file = request.files["image"]
+        if file and allowed_file(file.filename):
+            filename = secure_filename(f"{new_id}_{file.filename}")
+            file.save(os.path.join(app.config["UPLOAD_FOLDER"], filename))
+            image_path = f"/static/images/{filename}"
+    
+    data["products"].append({
+        "id": new_id,
+        "name": request.form["name"],
+        "price": int(request.form["price"]),
+        "old_price": int(request.form["old_price"]) if request.form["old_price"] else 0,
+        "category": int(request.form["category"]),
+        "image": image_path,
+        "featured": "featured" in request.form
+    })
+    save_data(data)
+    return redirect(url_for("dashboard"))
+
+@app.route("/delete_product/<int:prod_id>")
+def delete_product(prod_id):
+    if not session.get("logged_in"):
+        return redirect(url_for("login"))
+    data = load_data()
+    data["products"] = [p for p in data["products"] if p["id"] != prod_id]
+    save_data(data)
+    return redirect(url_for("dashboard"))
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("home"))
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=8080)
