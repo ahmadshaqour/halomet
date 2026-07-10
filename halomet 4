@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة التحكم - إدارة الموقع</title>
+    <style>
+        * { font-family:Arial; margin:0; padding:0; box-sizing:border-box; }
+        body { max-width:1100px; margin:30px auto; padding:0 20px; }
+        .header { display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; padding-bottom:15px; border-bottom:1px solid #eee; }
+        .logout-btn { background:#ef4444; color:white; padding:8px 15px; border-radius:4px; text-decoration:none; font-size:14px; }
+        .section { margin-bottom:40px; }
+        h2 { margin-bottom:15px; color:#333; }
+        form { background:#f9f9f9; padding:20px; border-radius:8px; }
+        .form-row { margin-bottom:12px; }
+        label { display:block; margin-bottom:5px; font-weight:500; }
+        input, select { width:100%; padding:10px; border:1px solid #ddd; border-radius:4px; font-size:15px; }
+        button { background:#22c55e; color:white; border:none; padding:10px 25px; border-radius:4px; font-size:16px; cursor:pointer; margin-top:10px; }
+        button:hover { background:#16a34a; }
+        .product-item { padding:15px; border-bottom:1px solid #eee; display:flex; justify-content:space-between; align-items:center; }
+        .delete-btn { background:#ef4444; color:white; padding:6px 12px; border-radius:4px; text-decoration:none; font-size:14px; }
+        .delete-btn:hover { background:#dc2626; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>مرحبًا بك في لوحة التحكم</h1>
+        <a href="/logout" class="logout-btn">تسجيل الخروج</a>
+    </div>
+
+    <div class="section">
+        <h2>➕ إضافة منتج جديد</h2>
+        <form method="post" enctype="multipart/form-data" action="/add_product">
+            <div class="form-row">
+                <label>اسم المنتج</label>
+                <input type="text" name="name" placeholder="أدخل اسم المنتج" required>
+            </div>
+
+            <div class="form-row">
+                <label>السعر الحالي (بالشيكل)</label>
+                <input type="number" name="price" placeholder="مثال: 5500" required min="0">
+            </div>
+
+            <div class="form-row">
+                <label>السعر القديم (اختياري - للعروض)</label>
+                <input type="number" name="old_price" placeholder="اتركه فارغًا إذا لم يكن هناك خصم" min="0">
+            </div>
+
+            <div class="form-row">
+                <label>التصنيف</label>
+                <select name="category" required>
+                    <option value="1">חדרי שינה</option>
+                    <option value="2">מיטות</option>
+                    <option value="3">ספות</option>
+                    <option value="4">חדרי ילדים</option>
+                    <option value="5">חדרי נוער</option>
+                    <option value="6">ארונות</option>
+                    <option value="7">שולחנות</option>
+                    <option value="8">מבצעים</option>
+                    <option value="9">דגמי 2026</option>
+                </select>
+            </div>
+
+            <div class="form-row">
+                <label>صورة المنتج (اختياري)</label>
+                <input type="file" name="image" accept="image/*">
+            </div>
+
+            <div class="form-row">
+                <label style="display:flex; align-items:center; gap:8px;">
+                    <input type="checkbox" name="featured" style="width:auto;">
+                    عرض المنتج في الصفحة الرئيسية
+                </label>
+            </div>
+
+            <button type="submit">حفظ المنتج</button>
+        </form>
+    </div>
+
+    <div class="section">
+        <h2>📋 قائمة المنتجات الحالية</h2>
+        {% if data.products %}
+            {% for product in data.products %}
+            <div class="product-item">
+                <div>
+                    <strong>{{ product.name }}</strong> - السعر: ₪{{ product.price }}
+                    {% if product.old_price > 0 %} (خصم من ₪{{ product.old_price }}) {% endif %}
+                </div>
+                <a href="/delete_product/{{ product.id }}" class="delete-btn" onclick="return confirm('متأكد من حذف هذا المنتج؟')">حذف</a>
+            </div>
+            {% endfor %}
+        {% else %}
+            <p style="color:#666; padding:15px;">لا يوجد منتجات حتى الآن</p>
+        {% endif %}
+    </div>
+</body>
+</html>
